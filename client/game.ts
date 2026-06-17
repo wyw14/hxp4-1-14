@@ -24,6 +24,9 @@ class ColorMemoryGame {
   private readonly lightOnDuration: number = 600;
   private readonly lightOffDuration: number = 300;
 
+  private readonly fadeStartLevel: number = 4;
+  private readonly maxFadeLevel: number = 10;
+
   constructor() {
     this.buttons = document.querySelectorAll('.color-btn');
     this.startBtn = document.getElementById('start-btn') as HTMLButtonElement;
@@ -89,6 +92,7 @@ class ColorMemoryGame {
     this.isPlaying = true;
     this.currentLevelEl.textContent = '0';
     
+    this.updateButtonFadeState(false);
     this.setButtonsDisabled(true);
     this.startBtn.disabled = true;
     
@@ -104,13 +108,23 @@ class ColorMemoryGame {
     const randomColor = COLORS[Math.floor(Math.random() * COLORS.length)];
     this.sequence.push(randomColor);
 
-    this.showStatus(`第 ${this.level} 关 - 记住序列`, 'playing');
+    if (this.level === this.fadeStartLevel) {
+      this.showStatus(`第 ${this.level} 关 - 颜色开始淡化！`, 'playing');
+    } else if (this.level > this.fadeStartLevel && this.level <= this.maxFadeLevel) {
+      this.showStatus(`第 ${this.level} 关 - 颜色越来越淡...`, 'playing');
+    } else if (this.level > this.maxFadeLevel) {
+      this.showStatus(`第 ${this.level} 关 - 考验记忆的时候到了！`, 'playing');
+    } else {
+      this.showStatus(`第 ${this.level} 关 - 记住序列`, 'playing');
+    }
+
     this.showSequence();
   }
 
   private async showSequence(): Promise<void> {
     this.isShowingSequence = true;
     this.setButtonsDisabled(true);
+    this.updateButtonFadeState(false);
 
     await this.delay(500);
 
@@ -122,6 +136,9 @@ class ColorMemoryGame {
         await this.delay(this.lightOffDuration);
       }
     }
+
+    await this.delay(300);
+    this.updateButtonFadeState(true);
 
     this.isShowingSequence = false;
     this.setButtonsDisabled(false);
@@ -173,6 +190,7 @@ class ColorMemoryGame {
     this.isPlaying = false;
     this.setButtonsDisabled(true);
     this.startBtn.disabled = false;
+    this.updateButtonFadeState(false);
 
     const finalScore = this.level - 1;
     this.showStatus(`游戏结束！你完成了 ${finalScore} 关`, 'gameover');
@@ -194,6 +212,29 @@ class ColorMemoryGame {
     if (type) {
       this.gameStatusEl.classList.add(type);
     }
+  }
+
+  private getFadeOpacity(): number {
+    if (this.level < this.fadeStartLevel) {
+      return 1;
+    }
+    const fadeRange = this.maxFadeLevel - this.fadeStartLevel;
+    const currentFadeLevel = this.level - this.fadeStartLevel;
+    const fadeProgress = Math.min(currentFadeLevel / fadeRange, 1);
+    return 1 - fadeProgress * 0.85;
+  }
+
+  private updateButtonFadeState(faded: boolean): void {
+    const opacity = faded ? this.getFadeOpacity() : 1;
+    this.buttons.forEach(btn => {
+      if (faded && this.level >= this.fadeStartLevel) {
+        btn.classList.add('faded');
+        btn.style.setProperty('--fade-opacity', opacity.toString());
+      } else {
+        btn.classList.remove('faded');
+        btn.style.removeProperty('--fade-opacity');
+      }
+    });
   }
 
   private delay(ms: number): Promise<void> {
